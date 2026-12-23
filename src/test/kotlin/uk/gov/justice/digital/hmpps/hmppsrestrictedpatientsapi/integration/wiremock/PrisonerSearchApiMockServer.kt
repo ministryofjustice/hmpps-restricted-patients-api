@@ -32,6 +32,7 @@ class PrisonerSearchApiMockServer : WireMockServer(8100) {
     response: String = """
       "prisonerNumber": "$prisonerNumber",
       "bookingId": "1138058",
+      "status": "ACTIVE IN",
       "legalStatus": "SENTENCED"
     """.trimIndent(),
   ) {
@@ -39,6 +40,7 @@ class PrisonerSearchApiMockServer : WireMockServer(8100) {
       post(urlPathEqualTo("/prisoner-search/prisoner-numbers"))
         .withQueryParam("responseFields", containing("prisonerNumber"))
         .withQueryParam("responseFields", containing("bookingId"))
+        .withQueryParam("responseFields", containing("status"))
         .withQueryParam("responseFields", containing("conditionalReleaseDate"))
         .withQueryParam("responseFields", containing("sentenceExpiryDate"))
         .withQueryParam("responseFields", containing("recall"))

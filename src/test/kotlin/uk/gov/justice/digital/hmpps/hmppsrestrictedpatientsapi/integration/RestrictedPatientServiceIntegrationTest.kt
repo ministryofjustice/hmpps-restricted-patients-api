@@ -12,7 +12,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.ActiveProfiles
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.dataBuilders.makeDischargeRequest
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.dataBuilders.makeRestrictedPatient
-import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.response.OffenderBookingResponse
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.repositories.RestrictedPatientsRepository
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.services.RestrictedPatientsService
 
@@ -33,7 +32,7 @@ class RestrictedPatientServiceIntegrationTest : IntegrationTestBase() {
 
     @BeforeEach
     fun beforeEach() {
-      whenever(prisonApiQueryService.getOffenderBooking("F12345")).thenReturn(OffenderBookingResponse(1235467, "F12345", true))
+      stubPrisonerStatus("F12345", "ACTIVE IN")
     }
 
     @Test

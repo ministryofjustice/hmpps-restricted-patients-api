@@ -100,7 +100,8 @@ fun makeRestrictedPatient(
 
 fun makePrisonerResult(
   prisonerNumber: String = "A12345",
-  bookingId: Long = 1L,
+  bookingId: Long? = 1L,
+  status: String? = "ACTIVE IN",
   conditionalReleaseDate: LocalDate? = null,
   sentenceExpiryDate: LocalDate? = null,
   indeterminateSentence: Boolean? = null,
@@ -111,6 +112,7 @@ fun makePrisonerResult(
 ): PrisonerResult = PrisonerResult(
   prisonerNumber = prisonerNumber,
   bookingId = bookingId,
+  status = status,
   conditionalReleaseDate = conditionalReleaseDate,
   sentenceExpiryDate = sentenceExpiryDate,
   indeterminateSentence = indeterminateSentence,
