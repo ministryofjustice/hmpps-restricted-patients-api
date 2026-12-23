@@ -8,13 +8,10 @@ class SpringOauthIntegrationTest : IntegrationTestBase() {
 
   @BeforeEach
   fun beforeEach() {
-    prisonApiMockServer.stubAgencyLocationForPrisons()
-    prisonApiMockServer.stubAgencyLocationForHospitals()
-    prisonApiMockServer.stubDischargeToPrison(OFFENDER_ONE)
-    prisonApiMockServer.stubDischargeToPrison(OFFENDER_TWO)
-
     // the discharge check only looks at the first prisoner returned, so one response does for both
     stubPrisonerStatus(OFFENDER_ONE, "ACTIVE IN")
+    prisonApiMockServer.stubDischargeToPrison(OFFENDER_ONE)
+    prisonApiMockServer.stubDischargeToPrison(OFFENDER_TWO)
   }
 
   @Test

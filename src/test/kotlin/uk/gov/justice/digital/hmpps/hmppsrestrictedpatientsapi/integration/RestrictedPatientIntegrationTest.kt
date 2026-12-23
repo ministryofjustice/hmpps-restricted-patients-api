@@ -28,6 +28,7 @@ class RestrictedPatientIntegrationTest : IntegrationTestBase() {
   fun resetMocks() {
     prisonApiMockServer.resetAll()
     prisonerSearchApiMockServer.resetAll()
+    prisonRegisterApiMockServer.resetAll()
   }
 
   @Nested
@@ -422,7 +423,7 @@ class RestrictedPatientIntegrationTest : IntegrationTestBase() {
     @WithMockAuthUser
     fun `change supporting prison`() {
       saveRestrictedPatient(prisonerNumber = "A12345", supportingPrisonId = "LEI")
-      prisonApiMockServer.stubGetAgency("MDI", "INST")
+      prisonRegisterApiMockServer.stubMoorlandAndHazelwood()
 
       changeSupportingPrisonWebClient()
         .exchange()
@@ -489,7 +490,7 @@ class RestrictedPatientIntegrationTest : IntegrationTestBase() {
       @Test
       fun `should commit service transaction before publishing event`() {
         saveRestrictedPatient(prisonerNumber = "A12345", supportingPrisonId = "LEI")
-        prisonApiMockServer.stubGetAgency("MDI", "INST")
+        prisonRegisterApiMockServer.stubMoorlandAndHazelwood()
 
         doThrow(RuntimeException()).whenever(domainEventPublisher).publishSupportingPrisonChanged(any())
 
@@ -516,24 +517,15 @@ class RestrictedPatientIntegrationTest : IntegrationTestBase() {
     private fun changeSupportingPrisonWebClient(
       prisonerNumber: String = "A12345",
       supportingPrisonId: String = "MDI",
-    ): WebTestClient.RequestHeadersSpec<*> {
-      stubChangeSupportingPrison()
-
-      return webTestClient
-        .post()
-        .uri("/change-supporting-prison")
-        .headers(setHeaders(roles = listOf("ROLE_RESTRICTED_PATIENT_MIGRATION")))
-        .bodyValue(
-          mapOf(
-            "offenderNo" to prisonerNumber,
-            "supportingPrisonId" to supportingPrisonId,
-          ),
-        )
-    }
-
-    private fun stubChangeSupportingPrison() {
-      prisonApiMockServer.stubAgencyLocationForPrisons()
-      prisonApiMockServer.stubAgencyLocationForHospitals()
-    }
+    ): WebTestClient.RequestHeadersSpec<*> = webTestClient
+      .post()
+      .uri("/change-supporting-prison")
+      .headers(setHeaders(roles = listOf("ROLE_RESTRICTED_PATIENT_MIGRATION")))
+      .bodyValue(
+        mapOf(
+          "offenderNo" to prisonerNumber,
+          "supportingPrisonId" to supportingPrisonId,
+        ),
+      )
   }
 }

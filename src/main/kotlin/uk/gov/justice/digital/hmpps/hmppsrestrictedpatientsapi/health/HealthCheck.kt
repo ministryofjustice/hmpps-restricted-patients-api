@@ -10,3 +10,6 @@ class PrisonApiHealthCheck(@Qualifier("prisonApiHealthWebClient") webClient: Web
 
 @Component
 class PrisonerSearchApiHealthCheck(@Qualifier("prisonerSearchHealthWebClient") webClient: WebClient) : HealthPingCheck(webClient)
+
+@Component
+class PrisonRegisterApiHealthCheck(@Qualifier("prisonRegisterHealthWebClient") webClient: WebClient) : HealthPingCheck(webClient)
