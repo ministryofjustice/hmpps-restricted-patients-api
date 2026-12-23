@@ -40,9 +40,9 @@ class RestrictedPatientsService(
   fun dischargeToHospital(dischargeToHospital: DischargeToHospitalRequest): RestrictedPatientDto {
     checkNotExistingPatient(dischargeToHospital.offenderNo)
 
-    prisonApiQueryService.getOffenderBooking(dischargeToHospital.offenderNo)
-      ?.takeIf { it.activeFlag }
-      ?: throw EntityNotFoundException("No prisoner with activeFlag 'Y' found for ${dischargeToHospital.offenderNo}")
+    prisonerSearchApiService.searchByPrisonNumber(dischargeToHospital.offenderNo).firstOrNull()
+      ?.takeIf { it.isActive() }
+      ?: throw EntityNotFoundException("No active prisoner found for ${dischargeToHospital.offenderNo}")
 
     val dischargeToHospitalWithDefaultSupportingPrison = dischargeToHospital.copy(
       supportingPrisonId = dischargeToHospital.supportingPrisonId ?: dischargeToHospital.fromLocationId,
@@ -158,13 +158,15 @@ class RestrictedPatientsService(
 
     val prisonerResult = prisonerSearchApiService.searchByPrisonNumber(prisonerNumber).firstOrNull()
       ?: throw EntityNotFoundException("No prisoner search results returned for $prisonerNumber")
+    val bookingId = prisonerResult.bookingId
+      ?: throw EntityNotFoundException("No booking found for $prisonerNumber")
 
     restrictedPatientsRepository.delete(restrictedPatient)
 
     return restrictedPatient.also {
       prisonApiUpdateService.createExternalMovement(
         CreateExternalMovement(
-          bookingId = prisonerResult.bookingId,
+          bookingId = bookingId,
           fromAgencyId = restrictedPatient.hospitalLocationCode,
           toAgencyId = "OUT",
           movementTime = LocalDateTime.now(clock),

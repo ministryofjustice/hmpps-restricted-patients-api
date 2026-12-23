@@ -3,7 +3,6 @@ package uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.integration.wire
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.MappingBuilder
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
-import com.github.tomakehurst.wiremock.client.WireMock.equalTo
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.put
@@ -239,34 +238,6 @@ class PrisonApiMockServer : WireMockServer(8989) {
           aResponse()
             .withHeader("Content-Type", "application/json")
             .withStatus(200),
-        ),
-    )
-  }
-
-  fun stubOffenderBooking(offenderNo: String, activeFlag: Boolean) {
-    stubFor(
-      get(urlPathEqualTo("/api/bookings/offenderNo/$offenderNo"))
-        .withQueryParams(
-          mapOf(
-            "fullInfo" to equalTo("true"),
-            "extraInfo" to equalTo("false"),
-            "csraSummary" to equalTo("false"),
-          ),
-        )
-        .willReturn(
-          aResponse()
-            .withHeader("Content-Type", "application/json")
-            .withStatus(200)
-            .withBody(
-              """
-                {
-                  "offenderNo": "$offenderNo",
-                  "bookingId": 1234567,
-                  "ignoredField": "ignored",
-                  "activeFlag": "$activeFlag"
-                }
-              """.trimIndent(),
-            ),
         ),
     )
   }

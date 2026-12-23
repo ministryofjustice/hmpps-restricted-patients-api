@@ -3,11 +3,18 @@ package uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.response
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.dataBuilders.makePrisonerResult
 import java.time.LocalDate
 
 internal class PrisonerResultTest {
+
+  @ParameterizedTest
+  @CsvSource("ACTIVE IN,true", "ACTIVE OUT,true", "ACTIVE TRN,true", "INACTIVE OUT,false", "INACTIVE TRN,false", "'',false", ",false")
+  fun isActive(status: String?, expected: Boolean) {
+    assertThat(makePrisonerResult(status = status).isActive()).isEqualTo(expected)
+  }
 
   @ParameterizedTest
   @MethodSource("getRecallData")

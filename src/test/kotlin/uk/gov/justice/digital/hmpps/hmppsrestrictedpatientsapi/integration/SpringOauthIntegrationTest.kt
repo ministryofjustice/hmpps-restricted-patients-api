@@ -11,10 +11,10 @@ class SpringOauthIntegrationTest : IntegrationTestBase() {
     prisonApiMockServer.stubAgencyLocationForPrisons()
     prisonApiMockServer.stubAgencyLocationForHospitals()
     prisonApiMockServer.stubDischargeToPrison(OFFENDER_ONE)
-    prisonApiMockServer.stubOffenderBooking(OFFENDER_ONE, true)
-
     prisonApiMockServer.stubDischargeToPrison(OFFENDER_TWO)
-    prisonApiMockServer.stubOffenderBooking(OFFENDER_TWO, true)
+
+    // the discharge check only looks at the first prisoner returned, so one response does for both
+    stubPrisonerStatus(OFFENDER_ONE, "ACTIVE IN")
   }
 
   @Test

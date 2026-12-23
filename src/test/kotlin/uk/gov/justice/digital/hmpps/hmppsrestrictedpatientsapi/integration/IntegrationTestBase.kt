@@ -159,9 +159,9 @@ abstract class IntegrationTestBase {
     fromLocationId: String = "MDI",
     hospitalLocationCode: String = "HAZLWD",
     supportingPrisonId: String = "MDI",
-    activeFlag: Boolean = true,
+    status: String = "ACTIVE IN",
   ): WebTestClient.RequestHeadersSpec<*> {
-    stubDischargePrisoner(prisonerNumber, activeFlag)
+    stubDischargePrisoner(prisonerNumber, status)
 
     return webTestClient
       .post()
@@ -178,11 +178,22 @@ abstract class IntegrationTestBase {
       )
   }
 
-  fun stubDischargePrisoner(prisonerNumber: String, activeFlag: Boolean = true) {
+  fun stubDischargePrisoner(prisonerNumber: String, status: String = "ACTIVE IN") {
     prisonApiMockServer.stubAgencyLocationForPrisons()
     prisonApiMockServer.stubAgencyLocationForHospitals()
-    prisonApiMockServer.stubOffenderBooking(prisonerNumber, activeFlag)
+    stubPrisonerStatus(prisonerNumber, status)
     prisonApiMockServer.stubDischargeToPrison(prisonerNumber)
+  }
+
+  fun stubPrisonerStatus(prisonerNumber: String, status: String) {
+    prisonerSearchApiMockServer.stubSearchByPrisonNumber(
+      prisonerNumber,
+      """
+        "prisonerNumber": "$prisonerNumber",
+        "bookingId": "1138058",
+        "status": "$status"
+      """.trimIndent(),
+    )
   }
 
   fun dischargePrisonerWebClientErrors(
@@ -192,7 +203,8 @@ abstract class IntegrationTestBase {
     hospitalLocationCode: String = "HAZLWD",
     supportingPrisonId: String = "MDI",
   ): WebTestClient.RequestHeadersSpec<*> {
-    prisonApiMockServer.stubServerError(WireMock::get)
+    stubPrisonerStatus(prisonerNumber, "ACTIVE IN")
+    prisonApiMockServer.stubServerError(WireMock::put)
 
     return webTestClient
       .post()
