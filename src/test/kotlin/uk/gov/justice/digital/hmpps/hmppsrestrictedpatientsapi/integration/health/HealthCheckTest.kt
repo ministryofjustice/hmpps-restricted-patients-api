@@ -12,6 +12,7 @@ class HealthCheckTest : IntegrationTestBase() {
     prisonApiMockServer.resetMappings()
     prisonApiMockServer.stubHealth()
     prisonerSearchApiMockServer.stubHealth()
+    prisonRegisterApiMockServer.stubHealth()
   }
 
   @Nested
@@ -75,6 +76,16 @@ class HealthCheckTest : IntegrationTestBase() {
       .expectBody()
       .jsonPath("components.prisonerSearchApiHealthCheck.status").isEqualTo("UP")
       .jsonPath("components.prisonerSearchApiHealthCheck.details.HttpStatus").isEqualTo("200 OK")
+  }
+
+  @Test
+  fun `Prison Register API health reports UP and OK`() {
+    webTestClient.get().uri("/health")
+      .exchange()
+      .expectStatus().isOk
+      .expectBody()
+      .jsonPath("components.prisonRegisterApiHealthCheck.status").isEqualTo("UP")
+      .jsonPath("components.prisonRegisterApiHealthCheck.details.HttpStatus").isEqualTo("200 OK")
   }
 
   @Test

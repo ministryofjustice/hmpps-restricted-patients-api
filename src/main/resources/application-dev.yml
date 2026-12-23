@@ -1,5 +1,6 @@
 prison.api.endpoint.url: https://prison-api-dev.prison.service.justice.gov.uk
 prisoner.search.api.endpoint.url: https://prisoner-search-dev.prison.service.justice.gov.uk
+prison.register.api.endpoint.url: https://prison-register-dev.hmpps.service.justice.gov.uk
 oauth.endpoint.url: https://sign-in-dev.hmpps.service.justice.gov.uk/auth
 
 spring:
