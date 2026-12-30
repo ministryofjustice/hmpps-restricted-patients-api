@@ -94,8 +94,8 @@ patient. Otherwise it logs `Ignoring release of prisoner ...` and does nothing.
 1. Ask a user with the **CADM Restricted Patient Migration** role
    (`ROLE_RESTRICTED_PATIENT_MIGRATION`) to use "Add a released prisoner into restricted patients"
    in the UI.
-2. If the hospital is not in the list, NOMIS Applications Support need to add it as an agency.
-   Hospitals are NOMIS agencies; this service has no list of its own.
+2. If the hospital is not in the list, NOMIS Applications Support need to add it as an agency. It then
+   reaches this service through Prison Register; this service has no list of its own.
 3. Manage POM can take about an hour to show the person afterwards.
 
 ## A restricted patient's hospital needs changing

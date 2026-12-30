@@ -15,6 +15,7 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.dataBuilders.makeLatestMovementReturn
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.dataBuilders.makeRestrictedPatient
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.gateways.PrisonApiQueryService
+import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.gateways.PrisonRegisterApiService
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.entities.RestrictedPatient
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.response.Agency
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.repositories.RestrictedPatientsRepository
@@ -24,10 +25,12 @@ import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.services.Restrict
 class RestrictedPatientEventServiceTest {
 
   private val prisonApiQueryService: PrisonApiQueryService = mock()
+  private val prisonRegisterApiService: PrisonRegisterApiService = mock()
   private val domainEventPublisher: DomainEventPublisher = mock()
   private val restrictedPatientsRepository: RestrictedPatientsRepository = mock()
   private val service = RestrictedPatientEventService(
     prisonApiQueryService,
+    prisonRegisterApiService,
     domainEventPublisher,
     restrictedPatientsRepository,
   )
@@ -46,8 +49,8 @@ class RestrictedPatientEventServiceTest {
           ),
         ),
       )
-      whenever(prisonApiQueryService.getAgency(any())).thenReturn(
-        Agency(agencyId = "HAZLWD", description = "Hazelwood Hospital", agencyType = "HSHOSP"),
+      whenever(prisonRegisterApiService.getAgency(any())).thenReturn(
+        Agency(agencyId = "HAZLWD", description = "Hazelwood Hospital", agencyType = "HSHOSP", active = true),
       )
       whenever(restrictedPatientsRepository.save(any<RestrictedPatient>())).thenReturn(makeRestrictedPatient())
     }
@@ -118,24 +121,36 @@ class RestrictedPatientEventServiceTest {
 
       @Test
       fun `should throw if get agency location fails with error`() {
-        whenever(prisonApiQueryService.getAgency(any())).thenThrow(WebClientResponseException.BadRequest::class.java)
+        whenever(prisonRegisterApiService.getAgency(any())).thenThrow(WebClientResponseException.BadRequest::class.java)
 
         Assertions.assertThrows(WebClientResponseException.BadRequest::class.java) {
           service.prisonerReleased("A1234AA", "RELEASED_TO_HOSPITAL")
         }
 
-        verify(prisonApiQueryService).getAgency("HAZLWD")
+        verify(prisonRegisterApiService).getAgency("HAZLWD")
         verify(restrictedPatientsRepository, never()).save(any())
         verify(domainEventPublisher, never()).publishRestrictedPatientAdded(any())
       }
 
       @Test
       fun `should do nothing if to agency is not found`() {
-        whenever(prisonApiQueryService.getAgency(any())).thenReturn(null)
+        whenever(prisonRegisterApiService.getAgency(any())).thenReturn(null)
 
         service.prisonerReleased("A1234AA", "RELEASED_TO_HOSPITAL")
 
-        verify(prisonApiQueryService).getAgency("HAZLWD")
+        verify(prisonRegisterApiService).getAgency("HAZLWD")
+        verify(restrictedPatientsRepository, never()).save(any())
+        verify(domainEventPublisher, never()).publishRestrictedPatientAdded(any())
+      }
+
+      @Test
+      fun `should do nothing if the hospital is closed`() {
+        whenever(prisonRegisterApiService.getAgency(any())).thenReturn(
+          Agency(agencyId = "HAZLWD", description = "Hazelwood Hospital", agencyType = "HSHOSP", active = false),
+        )
+
+        service.prisonerReleased("A1234AA", "RELEASED_TO_HOSPITAL")
+
         verify(restrictedPatientsRepository, never()).save(any())
         verify(domainEventPublisher, never()).publishRestrictedPatientAdded(any())
       }
@@ -151,8 +166,8 @@ class RestrictedPatientEventServiceTest {
             ),
           ),
         )
-        whenever(prisonApiQueryService.getAgency(any())).thenReturn(
-          Agency(agencyId = "MDI", description = "MDI", agencyType = "INST"),
+        whenever(prisonRegisterApiService.getAgency(any())).thenReturn(
+          Agency(agencyId = "MDI", description = "MDI", agencyType = "INST", active = true),
         )
 
         service.prisonerReleased("A1234AA", "RELEASED_TO_HOSPITAL")
@@ -168,7 +183,7 @@ class RestrictedPatientEventServiceTest {
       @AfterEach
       fun afterEach() {
         verify(prisonApiQueryService).getLatestMovements("A1234AA")
-        verify(prisonApiQueryService).getAgency("HAZLWD")
+        verify(prisonRegisterApiService).getAgency("HAZLWD")
         verify(restrictedPatientsRepository).existsById("A1234AA")
       }
 
@@ -193,8 +208,8 @@ class RestrictedPatientEventServiceTest {
 
       @Test
       fun `should also allow release to agency type HOSPITAL`() {
-        whenever(prisonApiQueryService.getAgency(any())).thenReturn(
-          Agency(agencyId = "HAZLWD", description = "Hazelwood Hospital", agencyType = "HOSPITAL"),
+        whenever(prisonRegisterApiService.getAgency(any())).thenReturn(
+          Agency(agencyId = "HAZLWD", description = "Hazelwood Hospital", agencyType = "HOSPITAL", active = true),
         )
 
         service.prisonerReleased("A1234AA", "RELEASED_TO_HOSPITAL")

@@ -25,6 +25,7 @@ import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.gateways.PrisonAp
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.gateways.PrisonApiUpdateService
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.integration.wiremock.OAuthMockServer
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.integration.wiremock.PrisonApiMockServer
+import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.integration.wiremock.PrisonRegisterApiMockServer
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.integration.wiremock.PrisonerSearchApiMockServer
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.entities.RestrictedPatient
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.repositories.RestrictedPatientsRepository
@@ -94,6 +95,9 @@ abstract class IntegrationTestBase {
     internal val prisonerSearchApiMockServer = PrisonerSearchApiMockServer()
 
     @JvmField
+    internal val prisonRegisterApiMockServer = PrisonRegisterApiMockServer()
+
+    @JvmField
     internal val oAuthMockServer = OAuthMockServer()
 
     @BeforeAll
@@ -104,6 +108,7 @@ abstract class IntegrationTestBase {
 
       prisonApiMockServer.start()
       prisonerSearchApiMockServer.start()
+      prisonRegisterApiMockServer.start()
     }
 
     @AfterAll
@@ -111,8 +116,14 @@ abstract class IntegrationTestBase {
     fun stopMocks() {
       prisonApiMockServer.stop()
       prisonerSearchApiMockServer.stop()
+      prisonRegisterApiMockServer.stop()
       oAuthMockServer.stop()
     }
+  }
+
+  @BeforeEach
+  fun resetPrisonRegister() {
+    prisonRegisterApiMockServer.resetAll()
   }
 
   @BeforeEach
@@ -179,8 +190,7 @@ abstract class IntegrationTestBase {
   }
 
   fun stubDischargePrisoner(prisonerNumber: String, status: String = "ACTIVE IN") {
-    prisonApiMockServer.stubAgencyLocationForPrisons()
-    prisonApiMockServer.stubAgencyLocationForHospitals()
+    prisonRegisterApiMockServer.stubMoorlandAndHazelwood()
     stubPrisonerStatus(prisonerNumber, status)
     prisonApiMockServer.stubDischargeToPrison(prisonerNumber)
   }

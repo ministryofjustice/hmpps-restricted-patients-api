@@ -17,6 +17,7 @@ import java.time.Duration
 class WebClientConfig(
   @Value("\${prison.api.endpoint.url}") private val prisonApiUrl: String,
   @Value("\${prisoner.search.api.endpoint.url}") private val prisonerSearchApiUrl: String,
+  @Value("\${prison.register.api.endpoint.url}") private val prisonRegisterApiUrl: String,
   @Value("\${api.health-timeout:2s}") val healthTimeout: Duration,
   @Value("\${api.timeout:20s}") val timeout: Duration,
 ) {
@@ -26,6 +27,9 @@ class WebClientConfig(
 
   @Bean
   fun prisonerSearchHealthWebClient(builder: WebClient.Builder): WebClient = builder.healthWebClient(prisonerSearchApiUrl, healthTimeout)
+
+  @Bean
+  fun prisonRegisterHealthWebClient(builder: WebClient.Builder): WebClient = builder.healthWebClient(prisonRegisterApiUrl, healthTimeout)
 
   @Bean
   @RequestScope
@@ -54,4 +58,10 @@ class WebClientConfig(
     authorizedClientManager: OAuth2AuthorizedClientManager,
     builder: WebClient.Builder,
   ): WebClient = builder.authorisedWebClient(authorizedClientManager, registrationId = "restricted-patients-api", url = prisonerSearchApiUrl, timeout)
+
+  @Bean
+  fun prisonRegisterSystemClient(
+    authorizedClientManager: OAuth2AuthorizedClientManager,
+    builder: WebClient.Builder,
+  ): WebClient = builder.authorisedWebClient(authorizedClientManager, registrationId = "restricted-patients-api", url = prisonRegisterApiUrl, timeout)
 }

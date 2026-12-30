@@ -8,6 +8,7 @@ import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.config.BadRequest
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.controllers.SupportingPrisonRequest
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.gateways.PrisonApiQueryService
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.gateways.PrisonApiUpdateService
+import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.gateways.PrisonRegisterApiService
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.gateways.PrisonerSearchApiService
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.entities.RestrictedPatient
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.request.CreateExternalMovement
@@ -32,6 +33,7 @@ class RestrictedPatientsService(
   private val prisonApiQueryService: PrisonApiQueryService,
   private val prisonApiUpdateService: PrisonApiUpdateService,
   private val prisonerSearchApiService: PrisonerSearchApiService,
+  private val prisonRegisterApiService: PrisonRegisterApiService,
   private val restrictedPatientsRepository: RestrictedPatientsRepository,
   private val clock: Clock,
 ) {
@@ -140,15 +142,15 @@ class RestrictedPatientsService(
     ?: throw EntityNotFoundException("No restricted patient record found for prison number $prisonerNumber")
 
   private fun transformIntoDto(restrictedPatient: RestrictedPatient): RestrictedPatientDto {
-    val agencies = prisonApiQueryService.getAgencyLocationsByType("INST")
-    val hospitals =
-      prisonApiQueryService.getAgencyLocationsByType("HOSPITAL") + prisonApiQueryService.getAgencyLocationsByType("HSHOSP")
+    val agencies = with(restrictedPatient) { setOf(fromLocationId, supportingPrisonId, hospitalLocationCode) }
+      .associateWith { prisonRegisterApiService.getAgency(it) }
 
-    val prisonSentFrom = agencies.find { it.agencyId == restrictedPatient.fromLocationId }
-    val supportingPrison = agencies.find { it.agencyId == restrictedPatient.supportingPrisonId }
-    val hospitalSentTo = hospitals.find { it.agencyId == restrictedPatient.hospitalLocationCode }
-
-    return transform(restrictedPatient, prisonSentFrom, hospitalSentTo, supportingPrison)
+    return transform(
+      restrictedPatient,
+      fromAgency = agencies[restrictedPatient.fromLocationId],
+      toAgency = agencies[restrictedPatient.hospitalLocationCode],
+      supportingPrisonAgency = agencies[restrictedPatient.supportingPrisonId],
+    )
   }
 
   @Transactional
@@ -189,7 +191,9 @@ class RestrictedPatientsService(
         message = "Prisoner (${request.offenderNo}) already supported by ${request.supportingPrisonId}",
       )
     }
-    if (prisonApiQueryService.getAgency(request.supportingPrisonId) == null) {
+    val supportingPrison = prisonRegisterApiService.getAgency(request.supportingPrisonId)
+      ?.takeIf { it.active == true && it.agencyType == "INST" }
+    if (supportingPrison == null) {
       throw BadRequestException(
         errorCode = "PRISON_NOT_FOUND",
         message = "Prison ${request.supportingPrisonId} not found",

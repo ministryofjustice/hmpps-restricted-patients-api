@@ -1,6 +1,5 @@
 package uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.integration
 
-import com.github.tomakehurst.wiremock.client.WireMock
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.matches
@@ -53,7 +52,7 @@ class DomainEventQueueIntegrationTest : IntegrationTestBase() {
     @Test
     fun `should add a prisoner to Restricted Patients`() {
       prisonApiMockServer.stubGetLatestMovementsReleased("A1234AA", "HAZLWD")
-      prisonApiMockServer.stubGetAgency("HAZLWD", "HOSPITAL")
+      prisonRegisterApiMockServer.stubGetAgency("HAZLWD", "HOSPITAL")
 
       domainEventQueue.run {
         sqsClient.sendMessage(
@@ -73,7 +72,7 @@ class DomainEventQueueIntegrationTest : IntegrationTestBase() {
     @Test
     fun `should not add a prisoner to Restricted Patients`(output: CapturedOutput) {
       prisonApiMockServer.stubGetLatestMovementsReleased("A1234AA", "MDI")
-      prisonApiMockServer.stubGetAgency("MDI", "INST")
+      prisonRegisterApiMockServer.stubGetAgency("MDI", "PRISON")
 
       domainEventQueue.run {
         sqsClient.sendMessage(
@@ -96,7 +95,8 @@ class DomainEventQueueIntegrationTest : IntegrationTestBase() {
 
     @Test
     fun `should put event onto the DLQ if there is an error`() {
-      prisonApiMockServer.stubServerError(WireMock::get)
+      prisonApiMockServer.stubGetLatestMovementsReleased("A1234AA", "HAZLWD")
+      prisonRegisterApiMockServer.stubServerError()
 
       domainEventQueue.run {
         sqsClient.sendMessage(

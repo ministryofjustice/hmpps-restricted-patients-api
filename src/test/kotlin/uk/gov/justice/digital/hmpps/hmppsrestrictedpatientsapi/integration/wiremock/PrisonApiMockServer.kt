@@ -8,7 +8,6 @@ import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.put
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.urlMatching
-import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import com.github.tomakehurst.wiremock.matching.UrlPattern
 
 class PrisonApiMockServer : WireMockServer(8989) {
@@ -146,91 +145,6 @@ class PrisonApiMockServer : WireMockServer(8989) {
     )
   }
 
-  fun stubAgencyLocationForPrisons() {
-    stubFor(
-      get(urlEqualTo("/api/agencies/type/INST"))
-        .willReturn(
-          aResponse()
-            .withHeader("Content-Type", "application/json")
-            .withStatus(200)
-            .withBody(
-              """
-              [
-               {
-                  "agencyId": "MRI",
-                  "description": "Manchester (HMP)",
-                  "longDescription": "HMP MANCHESTER",
-                  "agencyType": "INST",
-                  "active": true
-                },
-                {
-                  "agencyId": "MDI",
-                  "description": "Moorland (HMP & YOI)",
-                  "longDescription": "HMP & YOI Moorland Prison near Doncaster",
-                  "agencyType": "INST",
-                  "active": true
-                },
-                {
-                  "agencyId": "HDI",
-                  "description": "Hatfield (HMP & YOI)",
-                  "longDescription": "HMP & YOI HATFIELD",
-                  "agencyType": "INST",
-                  "active": true
-                }
-              ]
-              """.trimIndent(),
-            ),
-        ),
-    )
-  }
-
-  fun stubAgencyLocationForHospitals() {
-    val response = """
-         [
-            {
-              "agencyId": "STANSD",
-              "description": "St Ann's (dorset)",
-              "longDescription": "St Ann's (Dorset)",
-              "agencyType": "HSHOSP",
-              "active": true
-            },
-            {
-              "agencyId": "BRADEN",
-              "description": "Branden Unit",
-              "longDescription": "Branden Unit",
-              "agencyType": "HSHOSP",
-              "active": true
-            },
-            {
-              "agencyId": "HAZLWD",
-              "description": "Hazelwood House",
-              "longDescription": "Hazelwood House",
-              "agencyType": "HSHOSP",
-              "active": true
-            }
-         ]
-    """.trimIndent()
-
-    stubFor(
-      get(urlEqualTo("/api/agencies/type/HSHOSP"))
-        .willReturn(
-          aResponse()
-            .withHeader("Content-Type", "application/json")
-            .withStatus(200)
-            .withBody(response),
-        ),
-    )
-    stubFor(
-      get(urlEqualTo("/api/agencies/type/HOSPITAL"))
-        .willReturn(
-          aResponse()
-            .withHeader("Content-Type", "application/json")
-            .withStatus(200)
-            .withBody(response),
-        ),
-    )
-  }
-
   fun stubCreateExternalMovement() {
     stubFor(
       post(urlEqualTo("/api/movements"))
@@ -238,48 +152,6 @@ class PrisonApiMockServer : WireMockServer(8989) {
           aResponse()
             .withHeader("Content-Type", "application/json")
             .withStatus(200),
-        ),
-    )
-  }
-
-  fun stubGetAgency(agencyId: String, agencyType: String) {
-    stubFor(
-      get(urlPathEqualTo("/api/agencies/$agencyId"))
-        .willReturn(
-          aResponse()
-            .withHeader("Content-Type", "application/json")
-            .withStatus(200)
-            .withBody(
-              """
-              {
-                  "agencyId": "$agencyId",
-                  "description": "$agencyId description",
-                  "longDescription": "$agencyId long description",
-                  "agencyType": "$agencyType",
-                  "active": true
-              }
-              """.trimIndent(),
-            ),
-        ),
-    )
-  }
-
-  fun stubGetAgencyNotFound(agencyId: String) {
-    stubFor(
-      get(urlPathEqualTo("/api/agencies/$agencyId"))
-        .willReturn(
-          aResponse()
-            .withHeader("Content-Type", "application/json")
-            .withStatus(404)
-            .withBody(
-              """
-              {
-                  "status": 404,
-                  "userMessage": "Agency not found",
-                  "developerMessage": "Agency not found"
-              }
-              """.trimIndent(),
-            ),
         ),
     )
   }

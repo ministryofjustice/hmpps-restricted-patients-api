@@ -4,6 +4,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.gateways.PrisonApiQueryService
+import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.gateways.PrisonRegisterApiService
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.entities.RestrictedPatient
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.response.Agency
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.response.MovementResponse
@@ -12,6 +13,7 @@ import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.repositories.Rest
 @Service
 class RestrictedPatientEventService(
   private val prisonApiQueryService: PrisonApiQueryService,
+  private val prisonRegisterApiService: PrisonRegisterApiService,
   private val domainEventPublisher: DomainEventPublisher,
   private val restrictedPatientsRepository: RestrictedPatientsRepository,
 ) {
@@ -54,8 +56,8 @@ class RestrictedPatientEventService(
 
   private fun getHospital(lastMovement: MovementResponse): Agency? = lastMovement
     .takeIf { it.toAgency != null }
-    ?.let { prisonApiQueryService.getAgency(it.toAgency!!) }
-    ?.takeIf { agency -> listOf("HOSPITAL", "HSHOSP").contains(agency.agencyType) }
+    ?.let { prisonRegisterApiService.getAgency(it.toAgency!!) }
+    ?.takeIf { agency -> agency.active == true && listOf("HOSPITAL", "HSHOSP").contains(agency.agencyType) }
 
   private fun getReleaseToHospitalMovement(offenderNo: String): MovementResponse? = prisonApiQueryService.getLatestMovements(offenderNo)
     .lastOrNull()

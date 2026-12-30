@@ -14,6 +14,7 @@ import org.mockito.kotlin.check
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.config.BadRequestException
@@ -27,6 +28,7 @@ import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.dataBuilders.make
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.dataBuilders.makeSupportingPrisonRequest
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.gateways.PrisonApiQueryService
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.gateways.PrisonApiUpdateService
+import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.gateways.PrisonRegisterApiService
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.gateways.PrisonerSearchApiService
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.entities.RestrictedPatient
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.request.CreateExternalMovement
@@ -44,6 +46,7 @@ class RestrictedPatientServiceTest {
   private val prisonApiUpdateService: PrisonApiUpdateService = mock()
   private val prisonApiQueryService: PrisonApiQueryService = mock()
   private val prisonerSearchApiService: PrisonerSearchApiService = mock()
+  private val prisonRegisterApiService: PrisonRegisterApiService = mock()
   private val restrictedPatientsRepository: RestrictedPatientsRepository = mock()
   private val clock: Clock = mock()
 
@@ -60,6 +63,7 @@ class RestrictedPatientServiceTest {
     prisonApiQueryService,
     prisonApiUpdateService,
     prisonerSearchApiService,
+    prisonRegisterApiService,
     restrictedPatientsRepository,
     clock,
   )
@@ -313,8 +317,8 @@ class RestrictedPatientServiceTest {
 
       @Test
       fun `by prison number`() {
-        whenever(prisonApiQueryService.getAgencyLocationsByType("HSHOSP")).thenReturn(listOf(HOSPITAL))
-        whenever(prisonApiQueryService.getAgencyLocationsByType("INST")).thenReturn(listOf(PRISON))
+        whenever(prisonRegisterApiService.getAgency("HAZLWD")).thenReturn(HOSPITAL)
+        whenever(prisonRegisterApiService.getAgency("MDI")).thenReturn(PRISON)
         whenever(restrictedPatientsRepository.findById(anyString())).thenReturn(
           Optional.of(makeRestrictedPatient()),
         )
@@ -338,6 +342,18 @@ class RestrictedPatientServiceTest {
           LocalDateTime.parse("2020-10-10T20:00:01"),
           "ITAG_USER",
         )
+        verify(prisonRegisterApiService, times(1)).getAgency("MDI")
+      }
+
+      @Test
+      fun `leaves out an agency that is not in the register`() {
+        whenever(prisonRegisterApiService.getAgency("MDI")).thenReturn(PRISON)
+        whenever(restrictedPatientsRepository.findById(anyString())).thenReturn(Optional.of(makeRestrictedPatient()))
+
+        val restrictedPatient = service.getRestrictedPatient("A12345")
+
+        assertThat(restrictedPatient.fromLocation).isEqualTo(PRISON)
+        assertThat(restrictedPatient.hospitalLocation).isNull()
       }
     }
   }
@@ -576,18 +592,30 @@ class RestrictedPatientServiceTest {
 
       @Test
       fun `throws exception when the supporting prison is not found`() {
+        assertSupportingPrisonRefused(null)
+      }
+
+      @Test
+      fun `throws exception when the supporting prison is closed`() {
+        assertSupportingPrisonRefused(PRISON.copy(agencyId = "LEI", active = false))
+      }
+
+      @Test
+      fun `throws exception when the supporting prison is not a prison`() {
+        assertSupportingPrisonRefused(HOSPITAL.copy(agencyId = "LEI"))
+      }
+
+      private fun assertSupportingPrisonRefused(agency: Agency?) {
         whenever(restrictedPatientsRepository.findById(anyString())).thenReturn(
-          Optional.of(
-            makeRestrictedPatient(
-              supportingPrisonId = "MDI",
-            ),
-          ),
+          Optional.of(makeRestrictedPatient(supportingPrisonId = "MDI")),
         )
+        whenever(prisonRegisterApiService.getAgency("LEI")).thenReturn(agency)
 
         assertThatThrownBy {
-          service.changeSupportingPrison(makeSupportingPrisonRequest(supportingPrisonId = "MDI"))
+          service.changeSupportingPrison(makeSupportingPrisonRequest(supportingPrisonId = "LEI"))
         }.isInstanceOf(BadRequestException::class.java)
-          .hasMessageContaining("already supported by MDI")
+          .hasMessageContaining("Prison LEI not found")
+        verify(restrictedPatientsRepository, never()).save(any<RestrictedPatient>())
       }
     }
 
@@ -598,10 +626,8 @@ class RestrictedPatientServiceTest {
         whenever(restrictedPatientsRepository.findById(anyString())).thenReturn(
           Optional.of(makeRestrictedPatient(supportingPrisonId = "LEI")),
         )
-        whenever(prisonApiQueryService.getAgency(anyString())).thenReturn(PRISON)
+        whenever(prisonRegisterApiService.getAgency(anyString())).thenReturn(PRISON)
         whenever(restrictedPatientsRepository.save(any<RestrictedPatient>())).thenReturn(makeRestrictedPatient(supportingPrisonId = "MDI"))
-        whenever(prisonApiQueryService.getAgencyLocationsByType("HSHOSP")).thenReturn(listOf(HOSPITAL))
-        whenever(prisonApiQueryService.getAgencyLocationsByType("INST")).thenReturn(listOf(PRISON))
 
         val response = service.changeSupportingPrison(makeSupportingPrisonRequest(supportingPrisonId = "MDI"))
 
@@ -614,7 +640,7 @@ class RestrictedPatientServiceTest {
           Optional.of(makeRestrictedPatient()),
         )
         whenever(restrictedPatientsRepository.save(any<RestrictedPatient>())).thenReturn(makeRestrictedPatient(supportingPrisonId = "LEI"))
-        whenever(prisonApiQueryService.getAgency(anyString())).thenReturn(PRISON)
+        whenever(prisonRegisterApiService.getAgency(anyString())).thenReturn(PRISON)
 
         service.changeSupportingPrison(makeSupportingPrisonRequest(supportingPrisonId = "LEI"))
 
