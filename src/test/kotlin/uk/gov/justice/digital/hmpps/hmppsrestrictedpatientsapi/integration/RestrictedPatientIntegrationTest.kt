@@ -1,11 +1,12 @@
 package uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.integration
 
 import com.github.tomakehurst.wiremock.client.WireMock
-import com.github.tomakehurst.wiremock.client.WireMock.equalTo
+import com.github.tomakehurst.wiremock.client.WireMock.anyUrl
 import com.github.tomakehurst.wiremock.client.WireMock.equalToJson
-import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.serverError
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import org.assertj.core.api.Assertions.assertThat
@@ -52,11 +53,9 @@ class RestrictedPatientIntegrationTest : IntegrationTestBase() {
           ).withHeader("Authorization", WireMock.containing("Bearer")),
       )
 
-      prisonApiMockServer.verify(
-        getRequestedFor(urlPathEqualTo("/api/bookings/offenderNo/A12345"))
-          .withQueryParam("fullInfo", equalTo("true"))
-          .withQueryParam("extraInfo", equalTo("false"))
-          .withQueryParam("csraSummary", equalTo("false"))
+      prisonerSearchApiMockServer.verify(
+        postRequestedFor(urlPathEqualTo("/prisoner-search/prisoner-numbers"))
+          .withRequestBody(equalToJson("""{ "prisonerNumbers": ["A12345"] }"""))
           .withHeader("Authorization", WireMock.containing("Bearer")),
       )
 
@@ -79,11 +78,41 @@ class RestrictedPatientIntegrationTest : IntegrationTestBase() {
     inner class DischargeToHospitalErrors {
       @Test
       fun `should error if offender is not in prison`() {
-        dischargePrisonerWebClient(prisonerNumber = "A12345", activeFlag = false)
+        dischargePrisonerWebClient(prisonerNumber = "A12345", status = "INACTIVE OUT")
           .exchange()
           .expectStatus().isNotFound
           .expectBody()
           .jsonPath("$.status").isEqualTo(404)
+      }
+
+      @Test
+      fun `should error if offender has never had a booking`() {
+        val request = dischargePrisonerWebClient(prisonerNumber = "A12345")
+        // Prisoner Search leaves out the booking and status when there has never been one
+        prisonerSearchApiMockServer.stubSearchByPrisonNumber("A12345", """"prisonerNumber": "A12345"""")
+
+        request
+          .exchange()
+          .expectStatus().isNotFound
+          .expectBody()
+          .jsonPath("$.status").isEqualTo(404)
+
+        assertThat(restrictedPatientRepository.findById("A12345")).isEmpty
+      }
+
+      @Test
+      fun `should error if prisoner search errors`() {
+        val request = dischargePrisonerWebClient(prisonerNumber = "A12345")
+        prisonerSearchApiMockServer.stubFor(post(anyUrl()).willReturn(serverError()))
+
+        request
+          .exchange()
+          .expectStatus().is5xxServerError
+          .expectBody()
+          .jsonPath("$.status").isEqualTo(500)
+          .jsonPath("$.errorCode").isEqualTo("UPSTREAM_ERROR")
+
+        assertThat(restrictedPatientRepository.findById("A12345")).isEmpty
       }
 
       @Test

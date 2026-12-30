@@ -9,5 +9,3 @@ data class MovementResponse(
   val toAgency: String?,
   val movementReasonCode: String?,
 )
-
-data class OffenderBookingResponse(val bookingId: Long, val offenderNo: String, val activeFlag: Boolean)

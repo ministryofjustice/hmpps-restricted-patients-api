@@ -4,7 +4,10 @@ import java.time.LocalDate
 
 data class PrisonerResult(
   val prisonerNumber: String,
-  val bookingId: Long,
+  // null when the prisoner has never had a booking
+  val bookingId: Long?,
+  // for example ACTIVE IN, ACTIVE OUT, INACTIVE OUT
+  val status: String?,
   val conditionalReleaseDate: LocalDate?,
   val sentenceExpiryDate: LocalDate?,
   val recall: Boolean?,
@@ -15,6 +18,8 @@ data class PrisonerResult(
   val lastMovementTypeCode: String?,
   val lastMovementReasonCode: String?,
 ) {
+
+  fun isActive(): Boolean = status?.startsWith("ACTIVE") ?: false
 
   // I think this is due to dodgy sentence data, but some of the recalls have legal status of INDETERMINATE_SENTENCE
   // so try to only include ones that are actually recalls

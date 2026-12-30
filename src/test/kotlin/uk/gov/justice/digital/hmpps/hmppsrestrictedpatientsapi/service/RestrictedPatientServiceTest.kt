@@ -13,6 +13,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.check
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.config.BadRequestException
@@ -30,7 +31,6 @@ import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.gateways.Prisoner
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.entities.RestrictedPatient
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.request.CreateExternalMovement
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.response.Agency
-import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.model.response.OffenderBookingResponse
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.repositories.RestrictedPatientsRepository
 import uk.gov.justice.digital.hmpps.hmppsrestrictedpatientsapi.services.RestrictedPatientsService
 import java.time.Clock
@@ -126,6 +126,18 @@ class RestrictedPatientServiceTest {
     }
 
     @Test
+    fun `does not remove the restricted patient when there is no booking to release`() {
+      whenever(restrictedPatientsRepository.findById(anyString())).thenReturn(Optional.of(makeRestrictedPatient()))
+      whenever(prisonerSearchApiService.searchByPrisonNumber(anyString())).thenReturn(listOf(makePrisonerResult(bookingId = null)))
+
+      assertThrows(EntityNotFoundException::class.java) {
+        service.removeRestrictedPatient("A12345")
+      }
+
+      verify(restrictedPatientsRepository, never()).delete(any())
+    }
+
+    @Test
     fun `makes a call to prison api to create an external movement form hospital to community`() {
       whenever(restrictedPatientsRepository.findById(anyString())).thenReturn(
         Optional.of(makeRestrictedPatient()),
@@ -186,7 +198,7 @@ class RestrictedPatientServiceTest {
     inner class Failures {
       @Test
       fun `throws exception when offender not found`() {
-        whenever(prisonApiQueryService.getOffenderBooking(any())).thenReturn(null)
+        whenever(prisonerSearchApiService.searchByPrisonNumber(any())).thenReturn(emptyList())
 
         assertThrows(EntityNotFoundException::class.java) {
           service.dischargeToHospital(makeDischargeRequest())
@@ -195,8 +207,19 @@ class RestrictedPatientServiceTest {
 
       @Test
       fun `throws exception when offender is OUT`() {
-        whenever(prisonApiQueryService.getOffenderBooking(any())).thenReturn(
-          OffenderBookingResponse(1234567, "A1234AA", false),
+        whenever(prisonerSearchApiService.searchByPrisonNumber(any())).thenReturn(
+          listOf(makePrisonerResult(status = "INACTIVE OUT")),
+        )
+
+        assertThrows(EntityNotFoundException::class.java) {
+          service.dischargeToHospital(makeDischargeRequest())
+        }
+      }
+
+      @Test
+      fun `throws exception when offender has never had a booking`() {
+        whenever(prisonerSearchApiService.searchByPrisonNumber(any())).thenReturn(
+          listOf(makePrisonerResult(bookingId = null, status = null)),
         )
 
         assertThrows(EntityNotFoundException::class.java) {
@@ -218,9 +241,7 @@ class RestrictedPatientServiceTest {
     inner class SuccessfulDischargeToHospital {
       @BeforeEach
       fun beforeEach() {
-        whenever(prisonApiQueryService.getOffenderBooking(any())).thenReturn(
-          OffenderBookingResponse(1234567, "A1234AA", true),
-        )
+        whenever(prisonerSearchApiService.searchByPrisonNumber(any())).thenReturn(listOf(makePrisonerResult()))
         whenever(restrictedPatientsRepository.save(any<RestrictedPatient>())).thenReturn(makeRestrictedPatient())
       }
 
